@@ -1,0 +1,22 @@
+{
+  "name": "flow-engine",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/flow-engine/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:domain"],
+  "// targets": "to see all targets run: nx show project flow-engine --web",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "commands": [
+          "tsc --noEmit -p libs/flow-engine/tsconfig.lib.json",
+          "tsc --noEmit -p libs/flow-engine/tsconfig.spec.json"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}
