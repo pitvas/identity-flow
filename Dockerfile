@@ -3,7 +3,7 @@
 # Production image: the NestJS API also serves the built Angular app,
 # so both share one origin (ADR-0005, ADR-0012).
 
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /workspace
 ENV HUSKY=0 NX_DAEMON=false
 COPY package.json package-lock.json ./
@@ -12,7 +12,7 @@ COPY . .
 RUN npx nx run-many -t build -p web api --configuration=production \
  && npx nx run api:prune
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 ENV NODE_ENV=production PORT=3000 WEB_DIST_DIR=/app/web
 WORKDIR /app
 COPY --from=build /workspace/dist/apps/api/ ./
