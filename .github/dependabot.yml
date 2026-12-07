@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Nx, Angular and NestJS must move in lockstep within each family.
+      nx:
+        patterns: ['nx', '@nx/*']
+      angular:
+        patterns:
+          [
+            '@angular/*',
+            '@angular-devkit/*',
+            '@schematics/angular',
+            'angular-eslint',
+          ]
+      nestjs:
+        patterns: ['@nestjs/*']
+      testing:
+        patterns: ['vitest', '@vitest/*', '@playwright/test', 'playwright']
+    ignore:
+      # Major upgrades of framework families go through `nx migrate`, not Dependabot.
+      - dependency-name: 'nx'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@nx/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
