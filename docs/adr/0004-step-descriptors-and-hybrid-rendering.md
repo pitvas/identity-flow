@@ -34,8 +34,9 @@ interface StepDescriptor {
   id: string; // 'email-code'
   kind: string; // 'form' | 'otp' | 'consent' | ...
   fields: FieldDescriptor[];
-  meta?: Record<string, unknown>; // kind-specific data, e.g. { maskedEmail, resendAvailableAt, attemptsLeft }
+  meta?: Record<string, unknown>; // kind-specific data, e.g. { maskedEmail, resendAvailableAt }
   actions?: { id: string }[]; // secondary actions, e.g. [{ id: 'resend' }]
+  attemptsLeft: number; // computed by the engine: maxAttempts - attempts
 }
 
 interface FieldDescriptor {
@@ -55,6 +56,7 @@ interface FieldDescriptor {
 ```
 
 - On the server, `constraints` are generated from the step's Zod input schema with `z.toJSONSchema()`, so a rule is defined once ([ADR-0006](0006-zod-contracts.md)). UI hints such as `type`, `label` and `autocomplete` are declared next to the schema in the step definition.
+- `attemptsLeft` is a field of its own, not part of `meta`: the engine computes it from the step's `maxAttempts`, while `meta` holds data that the flow itself provides.
 - On the client, a `StepHost` component looks up `kind` in a registry of step components (`otp`, `consent`). If there is no match, it renders `GenericFormStep`, which builds a Signal Form from `fields[]` and maps `constraints` to Signal Forms validators.
 
 ### Consequences
