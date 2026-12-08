@@ -5,7 +5,7 @@
   "license": "MIT",
   "private": true,
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "prepare": "husky",
@@ -69,7 +69,7 @@
     "@swc/core": "1.15.8",
     "@swc/helpers": "0.5.24",
     "@types/express": "^5.0.6",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.0.0",
     "@typescript-eslint/utils": "^8.58.0",
     "@vitest/coverage-v8": "~5.1.2",
     "angular-eslint": "^22.5.0",

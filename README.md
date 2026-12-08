@@ -121,7 +121,7 @@ docs/
 
 ## Getting started
 
-Prerequisites: Node.js 24 and Docker.
+Prerequisites: Node.js 26 and Docker.
 
 **Run the production image** (the same image CI tests):
 
