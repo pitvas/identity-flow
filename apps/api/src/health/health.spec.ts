@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import {
   MongoDBContainer,
@@ -6,6 +6,7 @@ import {
 } from '@testcontainers/mongodb';
 import request from 'supertest';
 import { AppModule } from '../app/app.module';
+import { configureApp } from '../app/configure-app';
 import { parseConfig } from '../config/app-config';
 
 // Same image as docker-compose.yml, so the test runs against production's MongoDB (ADR-0011).
@@ -14,7 +15,7 @@ const MONGO_IMAGE = 'mongo:8.0';
 describe('GET /api/health', () => {
   let mongo: StartedMongoDBContainer;
   let mongoStopped = false;
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     mongo = await new MongoDBContainer(MONGO_IMAGE).start();
@@ -29,9 +30,10 @@ describe('GET /api/health', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.forRoot(config)],
     }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    // Mirrors main.ts until the prefix moves into configureApp().
-    app.setGlobalPrefix('api');
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    configureApp(app, config);
     await app.init();
   }, 120_000);
 

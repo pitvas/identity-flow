@@ -2,16 +2,17 @@ import {
   Body,
   Controller,
   Get,
-  type INestApplication,
   Post,
   Res,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { Response } from 'express';
-import { LoggerErrorInterceptor, LoggerModule } from 'nestjs-pino';
+import { LoggerModule } from 'nestjs-pino';
 import { Writable } from 'node:stream';
 import request from 'supertest';
+import { configureApp } from '../app/configure-app';
 import { parseConfig } from '../config/app-config';
 import { createHttpLoggerOptions } from './http-logger-options';
 
@@ -72,7 +73,7 @@ describe('HTTP request logging', () => {
       done();
     },
   });
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   const server = () => app.getHttpServer();
   const allLogs = () => rawLines.join('\n');
@@ -96,9 +97,10 @@ describe('HTTP request logging', () => {
       ],
       controllers: [EchoController],
     }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    // Mirrors main.ts: attaches the thrown error to the request's log line.
-    app.useGlobalInterceptors(new LoggerErrorInterceptor());
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    configureApp(app, CONFIG);
     await app.init();
   });
 
@@ -111,13 +113,13 @@ describe('HTTP request logging', () => {
   });
 
   it('writes one JSON line per request with requestId, method, path, status and duration', async () => {
-    const response = await request(server()).get('/echo');
+    const response = await request(server()).get('/api/echo');
 
     const [line] = await requestLines(1);
     expect(line).toMatchObject({
       level: INFO,
       requestId: response.headers['x-request-id'],
-      req: { method: 'GET', path: '/echo' },
+      req: { method: 'GET', path: '/api/echo' },
       res: { statusCode: 200 },
       responseTime: expect.any(Number),
     });
@@ -125,7 +127,7 @@ describe('HTTP request logging', () => {
 
   it('reuses an incoming x-request-id and echoes it in the response', async () => {
     const response = await request(server())
-      .get('/echo')
+      .get('/api/echo')
       .set('x-request-id', 'trace-42.a_b');
 
     expect(response.headers['x-request-id']).toBe('trace-42.a_b');
@@ -141,7 +143,7 @@ describe('HTTP request logging', () => {
   ])(
     'generates a request id when the header is %s',
     async (_case, incoming) => {
-      const call = request(server()).get('/echo');
+      const call = request(server()).get('/api/echo');
       if (incoming !== undefined) call.set('x-request-id', incoming);
       const response = await call;
 
@@ -154,7 +156,7 @@ describe('HTTP request logging', () => {
 
   it('redacts the authorization, cookie and set-cookie headers', async () => {
     const response = await request(server())
-      .get('/echo/session')
+      .get('/api/echo/session')
       .set('authorization', 'Bearer SECRET-ACCESS-TOKEN')
       .set('cookie', 'refresh=SECRET-REFRESH-TOKEN');
 
@@ -167,24 +169,24 @@ describe('HTTP request logging', () => {
 
   it('never logs the request body or the query string', async () => {
     await request(server())
-      .post('/echo?token=SECRET-QUERY')
+      .post('/api/echo?token=SECRET-QUERY')
       .send({ password: 'SECRET-PASSWORD' });
 
     const [line] = await requestLines(1);
-    expect(line.req).toEqual({ method: 'POST', path: '/echo' });
+    expect(line.req).toEqual({ method: 'POST', path: '/api/echo' });
     expect(allLogs()).not.toContain('SECRET-QUERY');
     expect(allLogs()).not.toContain('SECRET-PASSWORD');
   });
 
   it('logs a client error at info level', async () => {
-    await request(server()).get('/echo/invalid').expect(422);
+    await request(server()).get('/api/echo/invalid').expect(422);
 
     const [line] = await requestLines(1);
     expect(line).toMatchObject({ level: INFO, res: { statusCode: 422 } });
   });
 
   it('logs a server error at error level with the error', async () => {
-    await request(server()).get('/echo/boom').expect(500);
+    await request(server()).get('/api/echo/boom').expect(500);
 
     const [line] = await requestLines(1);
     expect(line).toMatchObject({

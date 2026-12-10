@@ -9,7 +9,8 @@
   },
   "scripts": {
     "prepare": "husky",
-    "start": "nx serve web",
+    "start:web": "nx serve web",
+    "start:api": "nx serve api",
     "lint": "nx run-many -t lint",
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",

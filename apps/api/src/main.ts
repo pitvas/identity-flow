@@ -1,21 +1,13 @@
-/**
- * API entry point. The configuration is validated before Nest starts, so an
- * invalid environment stops the process with a list of the variables to fix.
- */
-
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { NextFunction, Request, Response } from 'express';
-import { join } from 'node:path';
 import { AppModule } from './app/app.module';
 import {
   type AppConfig,
   InvalidConfigError,
   loadConfig,
 } from './config/app-config';
-import { Logger, LoggerErrorInterceptor } from 'nestjs-pino';
-
-const API_PREFIX = 'api';
+import { Logger } from 'nestjs-pino';
+import { API_PREFIX, configureApp } from './app/configure-app';
 
 async function bootstrap() {
   const config = loadConfigOrExit();
@@ -24,13 +16,10 @@ async function bootstrap() {
     { bufferLogs: true },
   );
   const logger = app.get(Logger);
-  app.setGlobalPrefix(API_PREFIX);
-  app.useLogger(logger);
-  app.useGlobalInterceptors(new LoggerErrorInterceptor());
 
-  if (config.http.webDistDir) {
-    serveSinglePageApp(app, config.http.webDistDir);
-  }
+  app.useLogger(logger);
+  configureApp(app, config);
+  app.enableShutdownHooks();
 
   await app.listen(config.http.port);
 
@@ -67,21 +56,4 @@ function loadConfigOrExit(): AppConfig {
     process.exit(1);
   }
 }
-
-function serveSinglePageApp(app: NestExpressApplication, dir: string) {
-  app.useStaticAssets(dir, { index: false });
-  const indexHtml = join(dir, 'index.html');
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    const isApiRoute =
-      req.path.startsWith(`/${API_PREFIX}/`) ||
-      req.path === `/${API_PREFIX}` ||
-      req.path.startsWith('/.well-known/');
-    if (req.method === 'GET' && !isApiRoute && req.accepts('html')) {
-      res.sendFile(indexHtml);
-      return;
-    }
-    next();
-  });
-}
-
 void bootstrap();

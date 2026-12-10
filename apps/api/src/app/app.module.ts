@@ -23,8 +23,6 @@ import { createHttpLoggerOptions } from '../logging/http-logger-options';
       }),
     }),
   ],
-  controllers: [],
-  providers: [],
 })
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
