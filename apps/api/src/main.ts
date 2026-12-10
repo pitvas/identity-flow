@@ -1,32 +1,30 @@
-/**
- * Scaffold entry point. Configuration validation, structured logging,
- * security headers and graceful shutdown are added in issue #1.
- */
-
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { NextFunction, Request, Response } from 'express';
-import { join } from 'node:path';
 import { AppModule } from './app/app.module';
-
-const API_PREFIX = 'api';
+import {
+  type AppConfig,
+  InvalidConfigError,
+  loadConfig,
+} from './config/app-config';
+import { Logger } from 'nestjs-pino';
+import { API_PREFIX, configureApp } from './app/configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.setGlobalPrefix(API_PREFIX);
+  const config = loadConfigOrExit();
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.forRoot(config),
+    { bufferLogs: true },
+  );
+  const logger = app.get(Logger);
 
-  // In production the API also serves the built Angular app, so the client and
-  // the API share one origin (required by SameSite=Strict cookies, ADR-0005).
-  const webDistDir = process.env['WEB_DIST_DIR'];
-  if (webDistDir) {
-    serveSinglePageApp(app, webDistDir);
-  }
+  app.useLogger(logger);
+  configureApp(app, config);
+  app.enableShutdownHooks();
 
-  const port = Number(process.env['PORT'] ?? 3000);
-  await app.listen(port);
+  await app.listen(config.http.port);
 
   // Set when Nx waits for this server to be ready
+  // eslint-disable-next-line no-restricted-properties -- Nx tooling signal, not app configuration
   if (process.env['NX_READY_SIGNAL_SOCKET']) {
     try {
       // Function keeps TypeScript and bundlers from rewriting or bundling the import
@@ -38,23 +36,24 @@ async function bootstrap() {
       // @nx/js isn't installed
     }
   }
-  Logger.log(`Listening on http://localhost:${port}/${API_PREFIX}`);
+
+  logger.log(`Listening on http://localhost:${config.http.port}/${API_PREFIX}`);
 }
 
-function serveSinglePageApp(app: NestExpressApplication, dir: string) {
-  app.useStaticAssets(dir, { index: false });
-  const indexHtml = join(dir, 'index.html');
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    const isApiRoute =
-      req.path.startsWith(`/${API_PREFIX}/`) ||
-      req.path === `/${API_PREFIX}` ||
-      req.path.startsWith('/.well-known/');
-    if (req.method === 'GET' && !isApiRoute && req.accepts('html')) {
-      res.sendFile(indexHtml);
-      return;
+/**
+ * Names every invalid variable and exits with code 1. Values are never
+ * printed: they may be secrets, such as the credentials in MONGODB_URI.
+ */
+function loadConfigOrExit(): AppConfig {
+  try {
+    return loadConfig();
+  } catch (error) {
+    if (!(error instanceof InvalidConfigError)) throw error;
+    console.error(error.message);
+    for (const { variable, message } of error.issues) {
+      console.error(`  ${variable}: ${message}`);
     }
-    next();
-  });
+    process.exit(1);
+  }
 }
-
 void bootstrap();

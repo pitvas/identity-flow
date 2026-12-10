@@ -129,7 +129,11 @@ Prerequisites: Node.js 26 and Docker.
 docker compose --profile app up --build   # app at http://localhost:3000, mail UI at http://localhost:8025
 ```
 
-Set `APP_PORT=3300` (or another port) if 3000 is taken.
+Set `APP_PORT=3300` (or another port) if 3000 is taken. Check that the API and MongoDB are up:
+
+```bash
+curl http://localhost:3000/api/health   # {"status":"ok",...} with mongodb "up"
+```
 
 **Develop locally:**
 
@@ -148,6 +152,14 @@ npx nx serve web       # starts the API too; app at http://localhost:4200
 | `npx nx affected -t test` | test only what your change affects                      |
 | `npm run e2e`             | Playwright end-to-end tests                             |
 | `npx nx graph`            | interactive project graph                               |
+
+## Operations
+
+- **Configuration.** Every environment variable is documented in [`.env.example`](.env.example) and validated at startup. An invalid value stops the API with exit code 1 and a list of the variables to fix; values are never printed.
+- **Health check.** `GET /api/health` returns `200` when MongoDB is reachable and `503` when it is not.
+- **Logs.** Every request handled by the API (`/api/*` and `/.well-known/*`) writes one JSON line with the request id, method, path, status and duration. Headers, bodies and query strings are never logged. The request id is taken from an incoming `x-request-id` header (up to 128 letters, digits, `_`, `.` or `-`) or generated, and is returned in the `x-request-id` response header. Static files and the client's `index.html` are not logged.
+- **Security headers.** Every response carries the `helmet` defaults, including a Content-Security-Policy with `upgrade-insecure-requests`. Open the production image at `http://localhost` or behind HTTPS: over plain HTTP from another address, such as `http://192.168.1.10:3000`, the browser loads the scripts and styles over HTTPS and the page stays blank.
+- **Shutdown.** On `SIGTERM`, for example from `docker compose stop`, the API stops accepting connections, finishes the requests in progress, closes the MongoDB connection and exits with code 0.
 
 ## Architecture decisions
 
